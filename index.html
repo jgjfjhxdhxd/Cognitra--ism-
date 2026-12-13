@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resend verification code | Cognitra ISM</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #02050f;
+    --panel: #0a1330;
+    --panel-2: #0d1b40;
+    --line: #1d3a7a;
+    --blue: #1d6bff;
+    --cyan: #22d3ee;
+    --text: #ffffff;
+    --muted: #9fb8e6;
+    --ok: #34d399;
+    --err: #fb7185;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body {
+    background: var(--ink);
+    color: var(--text);
+    font-family: "Inter", "Segoe UI", "Segoe UI", Arial, sans-serif;
+    display: grid;
+    place-items: center;
+    padding: 24px 16px;
+    background-image: radial-gradient(60% 40% at 50% 0%, rgba(29,107,255,.28), transparent 70%);
+  }
+  .card {
+    width: 100%;
+    max-width: 440px;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 24px;
+    padding: 32px 26px 28px;
+    box-shadow: 0 0 48px rgba(29,107,255,.28);
+    text-align: center;
+  }
+  .logo {
+    width: 88px; height: 88px;
+    border-radius: 22px;
+    display: block;
+    margin: 0 auto 14px;
+    box-shadow: 0 0 28px rgba(34,211,238,.5);
+  }
+  h1 { margin: 0 0 6px; font-size: 22px; font-weight: 700; }
+  .sub { margin: 0 0 24px; color: var(--muted); font-size: 15px; line-height: 1.9; }
+  label { display: block; text-align: left; font-size: 14px; color: var(--muted); margin-bottom: 6px; }
+  input[type=email] {
+    width: 100%;
+    background: var(--panel-2);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 14px 16px;
+    font: inherit;
+    font-size: 16px;
+    direction: ltr;
+    text-align: left;
+  }
+  input[type=email]::placeholder { color: #5f78a8; }
+  input[type=email]:focus { outline: 2px solid var(--cyan); outline-offset: 2px; border-color: var(--cyan); }
+  button {
+    width: 100%;
+    margin-top: 16px;
+    border: 0;
+    border-radius: 14px;
+    padding: 15px 20px;
+    font: inherit;
+    font-size: 17px;
+    font-weight: 700;
+    color: #fff;
+    cursor: pointer;
+    background: linear-gradient(135deg, var(--blue), var(--cyan));
+    box-shadow: 0 0 24px rgba(34,211,238,.45);
+    transition: transform .15s ease, opacity .15s ease;
+  }
+  button:hover:not(:disabled) { transform: translateY(-1px); }
+  button:focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
+  button:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+  .msg { min-height: 26px; margin: 16px 0 0; font-size: 15px; line-height: 1.8; }
+  .msg.ok { color: var(--ok); }
+  .msg.err { color: var(--err); }
+  .hint {
+    margin-top: 20px;
+    background: var(--panel-2);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-size: 13px;
+    line-height: 1.9;
+    color: var(--muted);
+  }
+  @media (prefers-reduced-motion: reduce) { button { transition: none; } }
+</style>
+</head>
+<body>
+  <main class="card">
+    <img class="logo"
+         src="https://ilbpfajgposeixiostxy.supabase.co/storage/v1/object/public/photo/WhatsApp%20Image%202026-12-11%20at%202.34.30%20AM.jpeg"
+         alt="Cognitra ISM">
+    <h1>Resend verification code</h1>
+    <p class="sub">Enter the email you signed up with and we will send you a new code.</p>
+
+    <form id="f" novalidate>
+      <label for="email">Email address</label>
+      <input id="email" type="email" inputmode="email" autocomplete="email"
+             placeholder="name@example.com" required>
+      <button id="btn" type="submit">Send code</button>
+    </form>
+
+    <p id="msg" class="msg" role="status" aria-live="polite"></p>
+
+    <div class="hint">
+      Once the code arrives, go back to the Cognitra ISM app and enter it.
+      The code is valid for 30 minutes.
+    </div>
+  </main>
+
+<script>
+  var SUPABASE_URL = "https://ilbpfajgposeixiostxy.supabase.co";
+  // Publishable key: designed to be public, safe to keep in the page.
+  var PUBLISHABLE_KEY = "sb_publishable_iwROiegk2ugj7nWEihNvvQ__fRz0Bke";
+  var COOLDOWN_SECONDS = 60;
+
+  var form = document.getElementById("f");
+  var emailEl = document.getElementById("email");
+  var btn = document.getElementById("btn");
+  var msg = document.getElementById("msg");
+  var timer = null;
+
+  function show(text, kind) {
+    msg.textContent = text;
+    msg.className = "msg " + (kind || "");
+  }
+
+  function startCooldown(seconds) {
+    var left = seconds;
+    btn.disabled = true;
+    btn.textContent = "Resend available in " + left + "s";
+    clearInterval(timer);
+    timer = setInterval(function () {
+      left -= 1;
+      if (left <= 0) {
+        clearInterval(timer);
+        btn.disabled = false;
+        btn.textContent = "Send code";
+      } else {
+        btn.textContent = "Resend available in " + left + "s";
+      }
+    }, 1000);
+  }
+
+  form.addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = emailEl.value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      show("Enter a valid email address.", "err");
+      emailEl.focus();
+      return;
+    }
+    btn.disabled = true;
+    btn.textContent = "Sending...";
+    show("", "");
+
+    fetch(SUPABASE_URL + "/auth/v1/resend", {
+      method: "POST",
+      headers: {
+        "apikey": PUBLISHABLE_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ type: "signup", email: email })
+    })
+    .then(function (res) {
+      if (res.ok) {
+        show("If this email is registered and not yet verified, a new code will arrive within a minute. Check your spam folder too.", "ok");
+        startCooldown(COOLDOWN_SECONDS);
+      } else if (res.status === 429) {
+        show("Too many requests. Wait a minute and try again.", "err");
+        startCooldown(COOLDOWN_SECONDS);
+      } else {
+        show("Something went wrong. Check the email and try again.", "err");
+        btn.disabled = false;
+        btn.textContent = "Send code";
+      }
+    })
+    .catch(function () {
+      show("No internet connection. Try again.", "err");
+      btn.disabled = false;
+      btn.textContent = "Send code";
+    });
+  });
+</script>
+</body>
+</html>
